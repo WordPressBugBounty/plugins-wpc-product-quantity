@@ -8,17 +8,17 @@ Author URI: https://wpclever.net
 Text Domain: wpc-product-quantity
 Domain Path: /languages/
 Requires Plugins: woocommerce
-Version: 7.0.0
+Version: 7.0.1
 Requires at least: 5.9
 WC requires at least: 3.0
-WC tested up to: 11.1
+WC tested up to: 11.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 */
 
 defined( 'ABSPATH' ) || exit;
 
-! defined( 'WOOPQ_VERSION' ) && define( 'WOOPQ_VERSION', '7.0.0' );
+! defined( 'WOOPQ_VERSION' ) && define( 'WOOPQ_VERSION', '7.0.1' );
 ! defined( 'WOOPQ_LITE' ) && define( 'WOOPQ_LITE', __FILE__ );
 ! defined( 'WOOPQ_FILE' ) && define( 'WOOPQ_FILE', __FILE__ );
 ! defined( 'WOOPQ_URI' ) && define( 'WOOPQ_URI', plugin_dir_url( __FILE__ ) );
@@ -303,7 +303,8 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					}
 
 					if ( is_a( $product, 'WC_Product_Variation' ) ) {
-						$quantity = get_post_meta( $product_id, '_woopq_quantity', true ) ?: 'parent';
+						$variation_default = self::get_setting( 'variation_default', 'parent' );
+						$quantity          = get_post_meta( $product_id, '_woopq_quantity', true ) ?: $variation_default;
 
 						if ( $quantity === 'parent' ) {
 							$quantity = get_post_meta( $product->get_parent_id(), '_woopq_quantity', true ) ?: 'default';
@@ -423,9 +424,17 @@ if ( ! function_exists( 'woopq_init' ) ) {
 				 * @return int|false Parent ID or false.
 				 */
 				private static function should_recurse_parent( $product ) {
-					$quantity = self::get_quantity( $product );
+					// Must read the raw meta value because get_quantity() already resolves
+					// 'parent' to the parent's actual setting, so checking against 'parent'
+					// would never be true when using get_quantity().
+					if ( ! is_a( $product, 'WC_Product_Variation' ) ) {
+						return false;
+					}
 
-					if ( $quantity === 'parent' && is_a( $product, 'WC_Product_Variation' ) ) {
+					$variation_default = self::get_setting( 'variation_default', 'parent' );
+					$raw_quantity      = get_post_meta( $product->get_id(), '_woopq_quantity', true ) ?: $variation_default;
+
+					if ( $raw_quantity === 'parent' ) {
 						return $product->get_parent_id() ?: false;
 					}
 

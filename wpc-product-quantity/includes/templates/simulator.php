@@ -13,7 +13,6 @@ $roles = $wp_roles->roles;
     <div class="woopq-card-header">
         <div>
             <h2 class="woopq-card-title">
-                <span class="dashicons dashicons-calculator"></span>
                 <?php esc_html_e( 'Quantity Simulator', 'wpc-product-quantity' ); ?>
             </h2>
             <p class="woopq-card-desc">

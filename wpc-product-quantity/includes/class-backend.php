@@ -141,210 +141,6 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
         }
 
         /**
-         * Render the settings tab content.
-         */
-        private function render_settings_tab() {
-            $step         = WPCleverWoopq::get_setting( 'decimal', 'no' ) === 'yes' ? '0.000001' : '1';
-            $decimal      = WPCleverWoopq::get_setting( 'decimal', 'no' );
-            $plus_minus   = WPCleverWoopq::get_setting( 'plus_minus', 'hide' );
-            $auto_correct = WPCleverWoopq::get_setting( 'auto_correct', 'entering' );
-            $rounding     = WPCleverWoopq::get_setting( 'rounding', 'down' );
-            $backend      = WPCleverWoopq::get_setting( 'backend', 'yes' );
-            $type         = WPCleverWoopq::get_setting( 'type', 'default' );
-            $rules        = WPCleverWoopq::get_setting( 'rules', [] );
-            unset( $rules['placeholder'] );
-            ?>
-            <form method="post" action="options.php">
-                <table class="form-table">
-                    <tr class="heading">
-                        <th colspan="2">
-                            <?php esc_html_e( 'General', 'wpc-product-quantity' ); ?>
-                        </th>
-                    </tr>
-                    <tr>
-                        <th>
-                            <?php esc_html_e( 'Decimal quantities', 'wpc-product-quantity' ); ?>
-                        </th>
-                        <td>
-                            <label> <select name="woopq_settings[decimal]">
-                                    <option value="no" <?php selected( $decimal, 'no' ); ?>><?php esc_html_e( 'No', 'wpc-product-quantity' ); ?></option>
-                                    <option value="yes" <?php selected( $decimal, 'yes' ); ?>><?php esc_html_e( 'Yes', 'wpc-product-quantity' ); ?></option>
-                                </select> </label>
-                            <span class="description"><?php esc_html_e( 'Press "Update Options" after enabling this option, then you can enter decimal quantities in min, max, step quantity options.', 'wpc-product-quantity' ); ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><?php esc_html_e( 'Plus/minus button', 'wpc-product-quantity' ); ?></th>
-                        <td>
-                            <label> <select name="woopq_settings[plus_minus]">
-                                    <option value="show" <?php selected( $plus_minus, 'show' ); ?>><?php esc_html_e( 'Show', 'wpc-product-quantity' ); ?></option>
-                                    <option value="hide" <?php selected( $plus_minus, 'hide' ); ?>><?php esc_html_e( 'Hide', 'wpc-product-quantity' ); ?></option>
-                                </select> </label>
-                            <span class="description"><?php esc_html_e( 'Show the plus/minus button for the input type to increase/decrease the quantity.', 'wpc-product-quantity' ); ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><?php esc_html_e( 'Auto-correct', 'wpc-product-quantity' ); ?></th>
-                        <td>
-                            <label> <select name="woopq_settings[auto_correct]">
-                                    <option value="entering" <?php selected( $auto_correct, 'entering' ); ?>><?php esc_html_e( 'While entering', 'wpc-product-quantity' ); ?></option>
-                                    <option value="out_of_focus" <?php selected( $auto_correct, 'out_of_focus' ); ?>><?php esc_html_e( 'Out of focus', 'wpc-product-quantity' ); ?></option>
-                                </select> </label>
-                            <span class="description"><?php esc_html_e( 'When the auto-correct functionality will be triggered: while entering the number or out of focus on the input (click outside).', 'wpc-product-quantity' ); ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><?php esc_html_e( 'Rounding values', 'wpc-product-quantity' ); ?></th>
-                        <td>
-                            <label> <select name="woopq_settings[rounding]">
-                                    <option value="down" <?php selected( $rounding, 'down' ); ?>><?php esc_html_e( 'Down', 'wpc-product-quantity' ); ?></option>
-                                    <option value="up" <?php selected( $rounding, 'up' ); ?>><?php esc_html_e( 'Up', 'wpc-product-quantity' ); ?></option>
-                                </select> </label>
-                            <span class="description"><?php esc_html_e( 'Round the quantity to the nearest bigger (up) or smaller (down) value when an invalid number is inputted.', 'wpc-product-quantity' ); ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><?php esc_html_e( 'Works in backend', 'wpc-product-quantity' ); ?></th>
-                        <td>
-                            <label> <select name="woopq_settings[backend]">
-                                    <option value="yes" <?php selected( $backend, 'yes' ); ?>><?php esc_html_e( 'Yes', 'wpc-product-quantity' ); ?></option>
-                                    <option value="no" <?php selected( $backend, 'no' ); ?>><?php esc_html_e( 'No', 'wpc-product-quantity' ); ?></option>
-                                </select> </label>
-                            <span class="description"><?php esc_html_e( 'Quantity rules will be applied for product in the backend or not. E.g, editing products on the order.', 'wpc-product-quantity' ); ?></span>
-                        </td>
-                    </tr>
-                    <tr class="heading">
-                        <th>
-                            <?php esc_html_e( 'Global rules', 'wpc-product-quantity' ); ?>
-                        </th>
-                        <td>
-                            <?php esc_html_e( 'Conditions will be checked from the top of the list down to the end. Products with no applicable conditions matched will follow the default settings in #default. Quantity rules for individual products can be configured on their single product pages and will be the most prioritized. Order of priority: Individual rules >> Global rules >> Default settings.', 'wpc-product-quantity' ); ?>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th></th>
-                        <td>
-                            <div class="woopq-rules-wrapper">
-                                <div class="woopq-add-rule">
-                                    <input type="button" class="button woopq-add-rule-btn"
-                                           data-product_id="0" data-is_variation="0"
-                                           value="<?php esc_attr_e( '+ Add rule', 'wpc-product-quantity' ); ?>">
-                                </div>
-                                <div class="woopq-items-wrapper">
-                                    <div class="woopq-items woopq-rules">
-                                        <?php
-                                        if ( ! empty( $rules ) ) {
-                                            foreach ( $rules as $key => $rule ) {
-                                                self::rule( $key, $rule );
-                                            }
-                                        }
-                                        ?>
-                                    </div>
-                                    <!-- Add a placeholder rule, so you can remove all other rules -->
-                                    <input type="hidden"
-                                           name="woopq_settings[rules][placeholder][type]"
-                                           value="none"/>
-                                </div>
-                                <div class="woopq-items-wrapper">
-                                    <div class="woopq-items">
-                                        <div class="woopq-item woopq-item-default woopq_settings_form active">
-                                            <div class="woopq-item-header">
-                                                <span class="woopq-item-move ui-sortable-handle"><?php esc_html_e( 'move', 'wpc-product-quantity' ); ?></span>
-                                                <span class="woopq-item-name"><span
-                                                            class="woopq-item-name-key">default</span></span>
-                                            </div>
-                                            <div class="woopq-item-content">
-                                                <div class="woopq-item-line">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Type', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-                                                            <select name="woopq_settings[type]"
-                                                                    class="woopq_type">
-                                                                <option value="default" <?php selected( $type, 'default' ); ?>><?php esc_html_e( 'Input (Default)', 'wpc-product-quantity' ); ?></option>
-                                                                <option value="select" <?php selected( $type, 'select' ); ?>><?php esc_html_e( 'Select', 'wpc-product-quantity' ); ?></option>
-                                                                <option value="radio" <?php selected( $type, 'radio' ); ?>><?php esc_html_e( 'Radio', 'wpc-product-quantity' ); ?></option>
-                                                            </select> 
-                                                    </div>
-                                                </div>
-                                                <div class="woopq-item-line woopq_show_if_type woopq_show_if_type_select woopq_show_if_type_radio">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Values', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-															<textarea name="woopq_settings[values]"
-                                                                      rows="10"
-                                                                      cols="50"><?php echo esc_textarea( WPCleverWoopq::get_setting( 'values' ) ); ?></textarea>
-                                                        <p class="description"><?php esc_html_e( 'These values will be used for select/radio type. Enter each value in one line and can use the range e.g "10-20".', 'wpc-product-quantity' ); ?></p>
-                                                    </div>
-                                                </div>
-                                                <div class="woopq-item-line woopq_show_if_type woopq_show_if_type_default">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Minimum', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-                                                            <input type="number"
-                                                                   name="woopq_settings[min]"
-                                                                   min="0"
-                                                                   step="<?php echo esc_attr( $step ); ?>"
-                                                                   value="<?php echo esc_attr( WPCleverWoopq::get_setting( 'min' ) ); ?>"/>
-                                                    </div>
-                                                </div>
-                                                <div class="woopq-item-line woopq_show_if_type woopq_show_if_type_default">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Step', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-                                                            <input type="number"
-                                                                   name="woopq_settings[step]"
-                                                                   min="0"
-                                                                   step="<?php echo esc_attr( $step ); ?>"
-                                                                   value="<?php echo esc_attr( WPCleverWoopq::get_setting( 'step' ) ); ?>"/>
-                                                    </div>
-                                                </div>
-                                                <div class="woopq-item-line woopq_show_if_type woopq_show_if_type_default">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Maximum', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-                                                            <input type="number"
-                                                                   name="woopq_settings[max]"
-                                                                   min="0"
-                                                                   step="<?php echo esc_attr( $step ); ?>"
-                                                                   value="<?php echo esc_attr( WPCleverWoopq::get_setting( 'max' ) ); ?>"/>
-                                                    </div>
-                                                </div>
-                                                <div class="woopq-item-line">
-                                                    <div class="woopq-item-label"><?php esc_html_e( 'Default value', 'wpc-product-quantity' ); ?></div>
-                                                    <div class="woopq-item-input">
-                                                            <input type="number"
-                                                                   name="woopq_settings[value]"
-                                                                   min="0"
-                                                                   step="<?php echo esc_attr( $step ); ?>"
-                                                                   value="<?php echo esc_attr( WPCleverWoopq::get_setting( 'value', 1 ) ); ?>"/>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr class="submit">
-                        <th colspan="2">
-                            <div class="wpclever_submit">
-                                <?php
-                                settings_fields( 'woopq_settings' );
-                                submit_button( '', 'primary', 'submit', false );
-
-                                if ( function_exists( 'wpc_last_saved' ) ) {
-                                    wpc_last_saved( WPCleverWoopq::get_settings() );
-                                }
-                                ?>
-                            </div>
-                            <a style="display: none;" class="wpclever_export"
-                               data-key="woopq_settings"
-                               data-name="settings"
-                               href="#"><?php esc_html_e( 'import / export', 'wpc-product-quantity' ); ?></a>
-                        </th>
-                    </tr>
-                </table>
-            </form>
-            <?php
-        }
-
-        /**
          * AJAX handler: search taxonomy terms.
          */
         public function ajax_search_term() {
@@ -447,11 +243,14 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
             $matched_rule = null;
             $matched_source = 'global';
 
-            $enable = get_post_meta( $product_id, '_woopq_quantity', true ) ?: 'default';
+            $enable = get_post_meta( $product_id, '_woopq_quantity', true );
             if ( $product->is_type( 'variation' ) ) {
+                $enable = $enable ?: WPCleverWoopq::get_setting( 'variation_default', 'parent' );
                 if ( $enable === 'parent' ) {
                     $enable = get_post_meta( $product->get_parent_id(), '_woopq_quantity', true ) ?: 'default';
                 }
+            } else {
+                $enable = $enable ?: 'default';
             }
 
             if ( $enable === 'disable' ) {
@@ -709,7 +508,12 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
          */
         public static function product_settings( $product_id, $is_variation = false ) {
             $step     = WPCleverWoopq::get_setting( 'decimal', 'no' ) === 'yes' ? '0.000001' : '1';
-            $quantity = WPCleverWoopq::get_quantity( $product_id );
+            if ( $is_variation ) {
+                $variation_default = WPCleverWoopq::get_setting( 'variation_default', 'parent' );
+                $quantity          = get_post_meta( $product_id, '_woopq_quantity', true ) ?: $variation_default;
+            } else {
+                $quantity = WPCleverWoopq::get_quantity( $product_id );
+            }
             $type     = WPCleverWoopq::get_type( $product_id );
             $rules    = (array) ( get_post_meta( $product_id, '_woopq_rules', true ) ?: [] );
             unset( $rules['placeholder'] );

@@ -150,6 +150,20 @@ unset( $rules['placeholder'] );
                             <span class="description"><?php esc_html_e( 'Quantity rules will be applied for product in the backend or not. E.g, editing products on the order.', 'wpc-product-quantity' ); ?></span>
                         </div>
                     </div>
+
+                    <div class="woopq-settings-row">
+                        <div class="woopq-settings-label">
+                            <strong><?php esc_html_e( 'Variation default', 'wpc-product-quantity' ); ?></strong>
+                        </div>
+                        <div class="woopq-settings-field">
+                            <select name="woopq_settings[variation_default]">
+                                <option value="parent" <?php selected( WPCleverWoopq::get_setting( 'variation_default', 'parent' ), 'parent' ); ?>><?php esc_html_e( 'Parent', 'wpc-product-quantity' ); ?></option>
+                                <option value="global" <?php selected( WPCleverWoopq::get_setting( 'variation_default', 'parent' ), 'global' ); ?>><?php esc_html_e( 'Global', 'wpc-product-quantity' ); ?></option>
+                                <option value="disable" <?php selected( WPCleverWoopq::get_setting( 'variation_default', 'parent' ), 'disable' ); ?>><?php esc_html_e( 'Disable', 'wpc-product-quantity' ); ?></option>
+                            </select>
+                            <span class="description"><?php esc_html_e( 'The default quantity rule mode for product variations.', 'wpc-product-quantity' ); ?></span>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="woopq-card">
