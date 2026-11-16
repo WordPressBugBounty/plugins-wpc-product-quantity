@@ -83,6 +83,11 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
                 return;
             }
 
+            // only load on the settings page and the product edit screens
+            if ( ! $this->is_backend_page( $hook ) ) {
+                return;
+            }
+
             wp_enqueue_style( 'woopq-backend', WOOPQ_URI . 'assets/css/backend.css', [ 'woocommerce_admin_styles' ], WOOPQ_VERSION );
             wp_enqueue_script( 'woopq-backend', WOOPQ_URI . 'assets/js/backend.js', [
                     'jquery',
@@ -94,6 +99,33 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
                     'nonce'        => wp_create_nonce( 'woopq_backend' ),
                     'search_nonce' => wp_create_nonce( 'search-products' ),
             ] );
+        }
+
+        /**
+         * Check whether the current admin page needs the backend assets.
+         *
+         * @param string $hook Current admin page hook.
+         *
+         * @return bool
+         */
+        public function is_backend_page( $hook ) {
+            // plugin settings page
+            $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+            if ( $page === 'wpclever-woopq' || strpos( (string) $hook, '_page_wpclever-woopq' ) !== false ) {
+                return true;
+            }
+
+            // product add/edit screen (includes variation settings)
+            if ( in_array( $hook, [ 'post.php', 'post-new.php' ], true ) ) {
+                $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+                if ( $screen && $screen->post_type === 'product' ) {
+                    return true;
+                }
+            }
+
+            return (bool) apply_filters( 'woopq_is_backend_page', false, $hook );
         }
 
         /**
