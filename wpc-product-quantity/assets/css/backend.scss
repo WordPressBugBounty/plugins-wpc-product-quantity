@@ -49,7 +49,9 @@
   margin-right: 10px;
 }
 
-.wpc-premium, .wpc-premium a, .active[data-slug="wpc-product-quantity"] .premium a {
+.wpc-premium,
+.wpc-premium a,
+.active[data-slug="wpc-product-quantity"] .premium a {
   color: #c9356e;
 }
 
@@ -298,6 +300,7 @@ body.rtl .woopq_active {
         }
 
         input {
+
           &[type="text"],
           &[type="number"] {
             width: auto;
@@ -341,13 +344,16 @@ body.rtl .woopq_active {
       }
 
       &:hover {
-        .woopq-item-remove, .woopq-item-duplicate {
+
+        .woopq-item-remove,
+        .woopq-item-duplicate {
           opacity: 1;
           visibility: visible;
         }
       }
 
-      .woopq-item-remove, .woopq-item-duplicate {
+      .woopq-item-remove,
+      .woopq-item-duplicate {
         text-decoration: underline;
         margin: 0 5px;
         cursor: pointer;
@@ -427,7 +433,8 @@ body.rtl .woopq_active {
   }
 }
 
-.woopq-settings textarea, .woopq-settings .select2-container .select2-selection {
+.woopq-settings textarea,
+.woopq-settings .select2-container .select2-selection {
   width: 100%;
   border-radius: 6px;
   border: 1px solid var(--woopq-border, #e2e8f0);
@@ -472,4 +479,21 @@ body.rtl .woopq_active {
     border-top: 1px dashed var(--woopq-border, #dddddd);
     margin: 20px 0;
   }
-}
+}
+
+.woopq-sum-values {
+  margin-top: 5px;
+  background: #f1f5f9;
+  padding: 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  font-family: monospace;
+}
+
+.woopq-sim-error {
+  color: #d63638;
+  padding: 10px;
+  background: #fcf0f1;
+  border-left: 4px solid #d63638;
+}

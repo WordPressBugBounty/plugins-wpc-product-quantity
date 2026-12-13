@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WPC Product Quantity for WooCommerce 7.0.2\n"
+"Project-Id-Version: WPC Product Quantity for WooCommerce 7.0.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpc-product-quantity\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-16T07:28:38+00:00\n"
+"POT-Creation-Date: 2026-12-13T09:06:56+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wpc-product-quantity\n"
@@ -40,7 +40,7 @@ msgid "https://wpclever.net"
 msgstr ""
 
 #: includes/class-backend.php:162
-#: includes/class-backend.php:663
+#: includes/class-backend.php:677
 #: includes/templates/settings.php:31
 msgid "WPC Product Quantity"
 msgstr ""
@@ -49,103 +49,103 @@ msgstr ""
 msgid "Product Quantity"
 msgstr ""
 
-#: includes/class-backend.php:260
+#: includes/class-backend.php:268
 msgid "Unauthorized permission."
 msgstr ""
 
-#: includes/class-backend.php:267
+#: includes/class-backend.php:275
 msgid "Please select a valid product."
 msgstr ""
 
-#: includes/class-backend.php:272
+#: includes/class-backend.php:280
 msgid "Product not found."
 msgstr ""
 
-#: includes/class-backend.php:289
+#: includes/class-backend.php:297
 msgid "Quantity settings are disabled for this product."
 msgstr ""
 
-#: includes/class-backend.php:379
+#: includes/class-backend.php:387
 msgid "Matched Source:"
 msgstr ""
 
-#: includes/class-backend.php:380
+#: includes/class-backend.php:388
 msgid "Rule Key:"
 msgstr ""
 
-#: includes/class-backend.php:382
+#: includes/class-backend.php:390
 msgid "Type:"
 msgstr ""
 
-#: includes/class-backend.php:384
+#: includes/class-backend.php:392
 msgid "Min:"
 msgstr ""
 
-#: includes/class-backend.php:385
+#: includes/class-backend.php:393
 msgid "Step:"
 msgstr ""
 
-#: includes/class-backend.php:386
+#: includes/class-backend.php:394
 msgid "Max:"
 msgstr ""
 
-#: includes/class-backend.php:387
+#: includes/class-backend.php:395
 msgid "Default Value:"
 msgstr ""
 
-#: includes/class-backend.php:389
+#: includes/class-backend.php:397
 msgid "Values:"
 msgstr ""
 
-#: includes/class-backend.php:456
+#: includes/class-backend.php:464
 #: includes/templates/settings.php:54
 msgid "Settings"
 msgstr ""
 
-#: includes/class-backend.php:457
+#: includes/class-backend.php:465
 #: includes/templates/settings.php:63
 #: includes/templates/settings.php:306
 msgid "Premium Version"
 msgstr ""
 
-#: includes/class-backend.php:481
+#: includes/class-backend.php:489
 msgid "Community support"
 msgstr ""
 
 #. translators: product name
-#: includes/class-backend.php:499
-#: includes/class-backend.php:566
+#: includes/class-backend.php:507
+#: includes/class-backend.php:574
 #: templates/quantity-input.php:59
 msgid "Quantity"
 msgstr ""
 
-#: includes/class-backend.php:526
+#: includes/class-backend.php:534
 msgid "Product wasn't returned."
 msgstr ""
 
-#: includes/class-backend.php:572
-#: includes/class-backend.php:585
+#: includes/class-backend.php:580
+#: includes/class-backend.php:593
 #: includes/templates/settings.php:161
 msgid "Global"
 msgstr ""
 
-#: includes/class-backend.php:573
+#: includes/class-backend.php:581
 #: includes/templates/settings.php:160
 msgid "Parent"
 msgstr ""
 
-#: includes/class-backend.php:574
-#: includes/class-backend.php:595
+#: includes/class-backend.php:582
+#: includes/class-backend.php:603
 #: includes/templates/settings.php:162
 msgid "Disable"
 msgstr ""
 
-#: includes/class-backend.php:576
-#: includes/class-backend.php:603
+#: includes/class-backend.php:584
+#: includes/class-backend.php:611
 msgid "Override"
 msgstr ""
 
-#: includes/class-backend.php:588
+#: includes/class-backend.php:596
 msgid "settings"
 msgstr ""
 
@@ -474,92 +474,93 @@ msgstr ""
 msgid "Product quantity"
 msgstr ""
 
+#. translators: invalid
+#: wpc-product-quantity.php:915
+#: wpc-product-quantity.php:932
+#: wpc-product-quantity.php:943
+#, php-format
+msgid "You can't add %1$s &times; \"%2$s\" to the cart."
+msgstr ""
+
 #. translators: min
-#: wpc-product-quantity.php:826
+#: wpc-product-quantity.php:924
 #, php-format
 msgid "You can't add less than %1$s &times; \"%2$s\" to the cart."
 msgstr ""
 
 #. translators: max
-#: wpc-product-quantity.php:832
+#: wpc-product-quantity.php:928
 #, php-format
 msgid "You can't add more than %1$s &times; \"%2$s\" to the cart."
 msgstr ""
 
-#. translators: invalid
-#: wpc-product-quantity.php:841
-#: wpc-product-quantity.php:852
-#, php-format
-msgid "You can't add %1$s &times; \"%2$s\" to the cart."
-msgstr ""
-
 #. translators: %s: product name
-#: wpc-product-quantity.php:890
+#: wpc-product-quantity.php:1104
 #, php-format
 msgctxt "Item name in quotes"
 msgid "&ldquo;%s&rdquo;"
 msgstr ""
 
 #. translators: %s: product name
-#: wpc-product-quantity.php:896
+#: wpc-product-quantity.php:1110
 #, php-format
 msgid "%s has been added to your cart."
 msgid_plural "%s have been added to your cart."
 msgstr[0] ""
 msgstr[1] ""
 
-#: wpc-product-quantity.php:900
+#: wpc-product-quantity.php:1114
 msgid "Continue shopping"
 msgstr ""
 
-#: wpc-product-quantity.php:902
+#: wpc-product-quantity.php:1116
 msgid "View cart"
 msgstr ""
 
-#: wpc-product-quantity.php:973
+#: wpc-product-quantity.php:1206
 msgid "Before wrapper"
 msgstr ""
 
-#: wpc-product-quantity.php:974
+#: wpc-product-quantity.php:1207
 msgid "After wrapper"
 msgstr ""
 
-#: wpc-product-quantity.php:975
+#: wpc-product-quantity.php:1208
 msgid "Before quantity input"
 msgstr ""
 
-#: wpc-product-quantity.php:976
+#: wpc-product-quantity.php:1209
 msgid "After quantity input"
 msgstr ""
 
-#: wpc-product-quantity.php:977
+#: wpc-product-quantity.php:1210
 msgid "Before hidden field"
 msgstr ""
 
-#: wpc-product-quantity.php:978
+#: wpc-product-quantity.php:1211
 msgid "After hidden field"
 msgstr ""
 
-#: wpc-product-quantity.php:979
+#: wpc-product-quantity.php:1212
 msgid "Before select field"
 msgstr ""
 
-#: wpc-product-quantity.php:980
+#: wpc-product-quantity.php:1213
 msgid "After select field"
 msgstr ""
 
-#: wpc-product-quantity.php:981
+#: wpc-product-quantity.php:1214
 msgid "Before radio field"
 msgstr ""
 
-#: wpc-product-quantity.php:982
+#: wpc-product-quantity.php:1215
 msgid "After radio field"
 msgstr ""
 
-#: wpc-product-quantity.php:983
+#: wpc-product-quantity.php:1216
 msgid "Before input field"
 msgstr ""
 
-#: wpc-product-quantity.php:984
+#: wpc-product-quantity.php:1217
 msgid "After input field"
 msgstr ""

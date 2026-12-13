@@ -68,3 +68,7 @@
 .woopq-type-radio label {
     display: block;
 }
+
+.woopq-quantity-variable {
+    display: none;
+}

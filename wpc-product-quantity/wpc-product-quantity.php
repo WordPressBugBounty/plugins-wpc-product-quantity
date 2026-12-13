@@ -8,7 +8,7 @@ Author URI: https://wpclever.net
 Text Domain: wpc-product-quantity
 Domain Path: /languages/
 Requires Plugins: woocommerce
-Version: 7.0.2
+Version: 7.0.3
 Requires at least: 5.9
 WC requires at least: 3.0
 WC tested up to: 11.3
@@ -18,7 +18,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
 defined( 'ABSPATH' ) || exit;
 
-! defined( 'WOOPQ_VERSION' ) && define( 'WOOPQ_VERSION', '7.0.2' );
+! defined( 'WOOPQ_VERSION' ) && define( 'WOOPQ_VERSION', '7.0.3' );
 ! defined( 'WOOPQ_LITE' ) && define( 'WOOPQ_LITE', __FILE__ );
 ! defined( 'WOOPQ_FILE' ) && define( 'WOOPQ_FILE', __FILE__ );
 ! defined( 'WOOPQ_URI' ) && define( 'WOOPQ_URI', plugin_dir_url( __FILE__ ) );
@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
 ! defined( 'WOOPQ_SUPPORT' ) && define( 'WOOPQ_SUPPORT', 'https://wpclever.net/support/?utm_source=support&utm_medium=woopq&utm_campaign=wporg' );
 ! defined( 'WOOPQ_REVIEWS' ) && define( 'WOOPQ_REVIEWS', 'https://wordpress.org/support/plugin/wpc-product-quantity/reviews/' );
 ! defined( 'WOOPQ_CHANGELOG' ) && define( 'WOOPQ_CHANGELOG', 'https://wordpress.org/plugins/wpc-product-quantity/#developers' );
-! defined( 'WOOPQ_DISCUSSION' ) && define( 'WOOPQ_DISCUSSION', 'https://wordpress.org/support/plugin/wpc-product-quantity' );
+! defined( 'WOOPQ_DISCUSSION' ) && define( 'WOOPQ_DISCUSSION', 'https://wordpress.org/support/plugin/wpc-product-quantity/' );
 
 // WPC Core
 require_once __DIR__ . '/includes/wpc-core/wpc-core.php';
@@ -125,8 +125,12 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					// template
 					add_filter( 'wc_get_template', [ $this, 'quantity_input_template' ], 99, 2 );
 
-					// add to cart
+					// add to cart & cart/checkout validation
 					add_filter( 'woocommerce_add_to_cart_validation', [ $this, 'add_to_cart_validation' ], 99, 4 );
+					add_filter( 'woocommerce_update_cart_validation', [ $this, 'update_cart_validation' ], 99, 4 );
+					add_action( 'woocommerce_check_cart_items', [ $this, 'check_cart_items' ], 99 );
+					add_filter( 'woocommerce_store_api_product_quantity_multiple_of', [ $this, 'store_api_quantity_multiple_of' ], 99, 3 );
+					add_action( 'woocommerce_store_api_validate_cart_item', [ $this, 'store_api_validate_cart_item' ], 99, 2 );
 
 					// variation data
 					add_filter( 'woocommerce_available_variation', [ $this, 'available_variation' ], 99, 3 );
@@ -278,11 +282,15 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					if ( is_numeric( $product ) ) {
 						$id = (int) $product;
 
-						if ( ! isset( self::$product_cache[ $id ] ) ) {
-							self::$product_cache[ $id ] = wc_get_product( $id );
+						if ( $id <= 0 ) {
+							return [ 0, null ];
 						}
 
-						return [ $id, self::$product_cache[ $id ] ];
+						if ( ! array_key_exists( $id, self::$product_cache ) ) {
+							self::$product_cache[ $id ] = wc_get_product( $id ) ?: null;
+						}
+
+						return [ self::$product_cache[ $id ] ? $id : 0, self::$product_cache[ $id ] ];
 					}
 
 					if ( is_a( $product, 'WC_Product' ) ) {
@@ -311,6 +319,11 @@ if ( ! function_exists( 'woopq_init' ) ) {
 						}
 					} else {
 						$quantity = get_post_meta( $product_id, '_woopq_quantity', true ) ?: 'default';
+					}
+
+					// Product-level override is only available in the Premium version
+					if ( ! defined( 'WOOPQ_PREMIUM' ) && $quantity === 'overwrite' ) {
+						$quantity = 'default';
 					}
 
 					$result = apply_filters( 'woopq_quantity', $quantity, $product_id );
@@ -362,7 +375,8 @@ if ( ! function_exists( 'woopq_init' ) ) {
 							break;
 					}
 
-					$result = apply_filters( 'woopq_type', $woopq_type, $product_id );
+					$woopq_type = $woopq_type ?: 'default';
+					$result     = apply_filters( 'woopq_type', $woopq_type, $product_id );
 
 					self::$type_cache[ $cache_key ] = $result;
 
@@ -467,6 +481,10 @@ if ( ! function_exists( 'woopq_init' ) ) {
 				public static function get_max( $product, $max = 100000, $max_value = null ) {
 					[ $product_id, $product ] = self::resolve_product( $product );
 
+					if ( ! ( $product instanceof WC_Product ) ) {
+						return apply_filters( 'woopq_max', $max, $product_id, $product );
+					}
+
 					if ( ! $max_value ) {
 						$max_value = $product->get_max_purchase_quantity();
 					}
@@ -548,26 +566,32 @@ if ( ! function_exists( 'woopq_init' ) ) {
 						return self::get_values( $parent_id );
 					}
 
-					$values = self::resolve_setting( $product_id, $product, 'values', $values );
-
+					$values       = (string) self::resolve_setting( $product_id, $product, 'values', $values );
 					$woopq_values = [];
 					$is_decimal   = self::is_decimal();
+					$max_range    = max( 1, (int) apply_filters( 'woopq_max_range_items', 1000, $product_id, $product ) );
 					$values_arr   = explode( "\n", $values );
 
 					if ( count( $values_arr ) > 0 ) {
 						foreach ( $values_arr as $item ) {
-							$item_value = self::clean_value( $item );
+							$item_clean = trim( wp_strip_all_tags( (string) $item ) );
+							$item_value = self::clean_value( $item_clean );
 
-							if ( str_contains( $item_value, '-' ) ) {
+							if ( preg_match( '/^(\d+)-(\d+)$/', $item_value, $matches ) ) {
 								// quantity range e.g 1-10
-								$item_value_arr = explode( '-', $item_value );
+								$range_start = (int) $matches[1];
+								$range_end   = (int) $matches[2];
 
-								for ( $i = (int) $item_value_arr[0]; $i <= (int) $item_value_arr[1]; $i ++ ) {
-									$woopq_values[] = [ 'name' => $i, 'value' => $i ];
+								if ( $range_end >= $range_start ) {
+									$range_end = min( $range_end, $range_start + $max_range - 1 );
+
+									for ( $i = $range_start; $i <= $range_end; $i ++ ) {
+										$woopq_values[] = [ 'name' => (string) $i, 'value' => $i ];
+									}
 								}
 							} elseif ( is_numeric( $item_value ) ) {
 								$woopq_values[] = [
-									'name'  => esc_html( trim( $item ) ),
+									'name'  => esc_html( $item_clean ),
 									'value' => $is_decimal ? (float) $item_value : (int) $item_value,
 								];
 							}
@@ -658,7 +682,7 @@ if ( ! function_exists( 'woopq_init' ) ) {
 
 					[ $product_id, $product ] = self::resolve_product( $product );
 
-					if ( ! $product_id ) {
+					if ( ! $product_id || ! ( $product instanceof WC_Product ) ) {
 						return false;
 					}
 
@@ -808,63 +832,253 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					return apply_filters( 'woopq_product_get_stock_status', $stock_status, $product );
 				}
 
+				/**
+				 * Check whether a cart item is a child item managed by a bundle/composite plugin.
+				 *
+				 * @param array $cart_item Cart item data.
+				 *
+				 * @return bool
+				 */
+				private static function is_managed_child_cart_item( $cart_item ) {
+					if ( ! is_array( $cart_item ) ) {
+						return false;
+					}
+
+					$child_keys = [
+						'woosb_parent_id',
+						'woosb_parent_key',
+						'woobt_parent_id',
+						'woofs_parent_id',
+						'wooco_parent_id',
+						'bundled_by',
+						'composite_parent',
+					];
+
+					foreach ( $child_keys as $child_key ) {
+						if ( ! empty( $cart_item[ $child_key ] ) ) {
+							return (bool) apply_filters( 'woopq_ignore_cart_item', true, $cart_item );
+						}
+					}
+
+					if ( ( $cart_item['woosb_bundle']['role'] ?? '' ) === 'child' ) {
+						return (bool) apply_filters( 'woopq_ignore_cart_item', true, $cart_item );
+					}
+
+					return (bool) apply_filters( 'woopq_ignore_cart_item', false, $cart_item );
+				}
+
+				/**
+				 * Floating-point tolerant check that ($qty - $min) is an integer multiple of $step.
+				 *
+				 * @param float|int $qty Quantity to check.
+				 * @param float|int $min Minimum quantity offset.
+				 * @param float|int $step Step value.
+				 *
+				 * @return bool
+				 */
+				private static function is_valid_step( $qty, $min, $step ) {
+					if ( $step <= 0 ) {
+						return true;
+					}
+
+					$quotient = ( (float) $qty - (float) $min ) / (float) $step;
+
+					return abs( $quotient - round( $quotient ) ) < 1e-6;
+				}
+
+				/**
+				 * Validate a total cart quantity for a product and return an error message on failure.
+				 *
+				 * @param int $product_id Product or variation ID.
+				 * @param float|int $total_qty Total quantity in cart.
+				 * @param float|int|null $adding_qty Quantity being added in this request (null when validating existing cart total).
+				 * @param float|int $existing_qty Quantity already in cart prior to adding.
+				 *
+				 * @return string|null Error message string (HTML-escaped) or null when valid.
+				 */
+				private static function get_quantity_validation_error( $product_id, $total_qty, $adding_qty = null, $existing_qty = 0 ) {
+					$product_id = (int) $product_id;
+
+					if ( $product_id <= 0 || self::get_quantity( $product_id ) === 'disable' ) {
+						return null;
+					}
+
+					$product = wc_get_product( $product_id );
+
+					if ( ! ( $product instanceof WC_Product ) ) {
+						return null;
+					}
+
+					$check_qty = $adding_qty !== null ? $adding_qty : $total_qty;
+
+					if ( $check_qty < 0 || $total_qty < 0 ) {
+						return sprintf( /* translators: invalid */ esc_html__( 'You can\'t add %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $check_qty, esc_html( get_the_title( $product_id ) ) );
+					}
+
+					if ( ! in_array( self::get_type( $product_id ), [ 'select', 'radio' ], true ) ) {
+						$min  = self::get_min( $product );
+						$step = self::get_step( $product );
+						$max  = self::get_max( $product );
+
+						if ( ( $min > 0 ) && ( $check_qty < $min ) && apply_filters( 'woopq_add_to_cart_validation_min', true, $product_id, $check_qty, $min ) ) {
+							return sprintf( /* translators: min */ esc_html__( 'You can\'t add less than %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $min, esc_html( get_the_title( $product_id ) ) );
+						}
+
+						if ( ( $max > 0 ) && ( $total_qty > $max ) && apply_filters( 'woopq_add_to_cart_validation_max', true, $product_id, $check_qty, $max, $existing_qty ) ) {
+							return sprintf( /* translators: max */ esc_html__( 'You can\'t add more than %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $max, esc_html( get_the_title( $product_id ) ) );
+						}
+
+						if ( $step > 0 && ! self::is_valid_step( $check_qty, $min, $step ) && apply_filters( 'woopq_add_to_cart_validation_step', true, $product_id, $check_qty, $step, $min ) ) {
+							return sprintf( /* translators: invalid */ esc_html__( 'You can\'t add %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $check_qty, esc_html( get_the_title( $product_id ) ) );
+						}
+					} else {
+						$values = self::get_values( $product );
+
+						if ( ! empty( $values ) ) {
+							$allowed_values = array_column( $values, 'value' );
+							$valid_check    = in_array( $check_qty, $allowed_values );
+							$valid_total    = in_array( $total_qty, $allowed_values );
+
+							if ( ( ! $valid_check || ! $valid_total ) && apply_filters( 'woopq_add_to_cart_validation_values', true, $product_id, $check_qty, $existing_qty, $values ) ) {
+								return sprintf( /* translators: invalid */ esc_html__( 'You can\'t add %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $check_qty, esc_html( get_the_title( $product_id ) ) );
+							}
+						}
+					}
+
+					return null;
+				}
+
 				public static function add_to_cart_validation( $passed, $product_id, $qty, $variation_id = 0 ) {
+					if ( ! $passed ) {
+						return false;
+					}
+
 					$product_id = $variation_id ?: $product_id;
 
 					if ( ( self::get_quantity( $product_id ) !== 'disable' ) && apply_filters( 'woopq_add_to_cart_validation', true, $product_id, $qty ) ) {
-						// only validate when active quantity settings
-						$product = wc_get_product( $product_id );
-						$added   = self::qty_in_cart( $product_id );
+						$added = self::qty_in_cart( $product_id );
+						$error = self::get_quantity_validation_error( $product_id, $qty + $added, $qty, $added );
 
-						if ( self::get_type( $product_id ) === 'default' ) {
-							// input
-							$min  = self::get_min( $product );
-							$step = self::get_step( $product );
-							$max  = self::get_max( $product );
+						if ( $error !== null ) {
+							wc_add_notice( $error, 'error' );
 
-							if ( ( $min > 0 ) && ( $qty < $min ) && apply_filters( 'woopq_add_to_cart_validation_min', true, $product_id, $qty, $min ) ) {
-								wc_add_notice( sprintf( /* translators: min */ esc_html__( 'You can\'t add less than %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $min, esc_html( get_the_title( $product_id ) ) ), 'error' );
-
-								return false;
-							}
-
-							if ( ( $max > 0 ) && ( $qty + $added ) > $max && apply_filters( 'woopq_add_to_cart_validation_max', true, $product_id, $qty, $max, $added ) ) {
-								wc_add_notice( sprintf( /* translators: max */ esc_html__( 'You can\'t add more than %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $max, esc_html( get_the_title( $product_id ) ) ), 'error' );
-
-								return false;
-							}
-
-							if ( $step > 0 ) {
-								$num = ( $qty - $min ) / $step;
-
-								if ( ( filter_var( $num, FILTER_VALIDATE_INT ) === false ) && apply_filters( 'woopq_add_to_cart_validation_step', true, $product_id, $qty, $step, $min ) ) {
-									wc_add_notice( sprintf( /* translators: invalid */ esc_html__( 'You can\'t add %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $qty, esc_html( get_the_title( $product_id ) ) ), 'error' );
-
-									return false;
-								}
-							}
-						} else {
-							// select or radio
-							$values = self::get_values( $product );
-
-							if ( ! empty( $values ) ) {
-								if ( ( ! in_array( $qty, array_column( $values, 'value' ) ) || ! in_array( $qty + $added, array_column( $values, 'value' ) ) ) && apply_filters( 'woopq_add_to_cart_validation_values', true, $product_id, $qty, $added, $values ) ) {
-									wc_add_notice( sprintf( /* translators: invalid */ esc_html__( 'You can\'t add %1$s &times; "%2$s" to the cart.', 'wpc-product-quantity' ), $qty, esc_html( get_the_title( $product_id ) ) ), 'error' );
-
-									return false;
-								}
-							}
+							return false;
 						}
 					}
 
 					return $passed;
 				}
 
-				public static function qty_in_cart( $product_id ) {
-					$qty = 0;
+				public static function update_cart_validation( $passed, $cart_item_key, $values, $quantity ) {
+					if ( ! $passed || $quantity <= 0 || self::is_managed_child_cart_item( $values ) ) {
+						return $passed;
+					}
+
+					$product_id = ! empty( $values['variation_id'] ) ? (int) $values['variation_id'] : (int) ( $values['product_id'] ?? 0 );
+
+					if ( $product_id && ( self::get_quantity( $product_id ) !== 'disable' ) && apply_filters( 'woopq_update_cart_validation', true, $product_id, $quantity, $cart_item_key, $values ) ) {
+						$other_added = self::qty_in_cart( $product_id, $cart_item_key );
+						$error       = self::get_quantity_validation_error( $product_id, $quantity + $other_added, null, $other_added );
+
+						if ( $error !== null ) {
+							wc_add_notice( $error, 'error' );
+
+							return false;
+						}
+					}
+
+					return $passed;
+				}
+
+				public static function check_cart_items() {
+					if ( ! WC()->cart ) {
+						return;
+					}
+
+					$totals = [];
 
 					foreach ( WC()->cart->get_cart() as $cart_item ) {
-						if ( ( $cart_item['product_id'] === $product_id ) || ( $cart_item['variation_id'] === $product_id ) ) {
+						if ( self::is_managed_child_cart_item( $cart_item ) ) {
+							continue;
+						}
+
+						$target_id = ! empty( $cart_item['variation_id'] ) ? (int) $cart_item['variation_id'] : (int) ( $cart_item['product_id'] ?? 0 );
+
+						if ( $target_id > 0 ) {
+							$totals[ $target_id ] = ( $totals[ $target_id ] ?? 0 ) + $cart_item['quantity'];
+						}
+					}
+
+					foreach ( $totals as $target_id => $total_qty ) {
+						if ( ( self::get_quantity( $target_id ) !== 'disable' ) && apply_filters( 'woopq_check_cart_items', true, $target_id, $total_qty ) ) {
+							$error = self::get_quantity_validation_error( $target_id, $total_qty );
+
+							if ( $error !== null ) {
+								wc_add_notice( $error, 'error' );
+							}
+						}
+					}
+				}
+
+				public static function store_api_quantity_multiple_of( $multiple_of, $product, $cart_item = null ) {
+					if ( $cart_item && self::is_managed_child_cart_item( $cart_item ) ) {
+						return $multiple_of;
+					}
+
+					if ( ! ( $product instanceof WC_Product ) || self::get_quantity( $product ) === 'disable' ) {
+						return $multiple_of;
+					}
+
+					if ( in_array( self::get_type( $product ), [ 'select', 'radio' ], true ) ) {
+						return self::is_decimal() ? 0.000001 : 1;
+					}
+
+					$min  = self::get_min( $product );
+					$step = self::get_step( $product );
+
+					if ( $step > 0 && ! self::is_valid_step( $min, 0, $step ) ) {
+						return self::is_decimal() ? 0.000001 : 1;
+					}
+
+					return $multiple_of;
+				}
+
+				public static function store_api_validate_cart_item( $product, $cart_item ) {
+					if ( ! ( $product instanceof WC_Product ) || self::is_managed_child_cart_item( $cart_item ) ) {
+						return;
+					}
+
+					$product_id    = ! empty( $cart_item['variation_id'] ) ? (int) $cart_item['variation_id'] : $product->get_id();
+					$cart_item_key = $cart_item['key'] ?? '';
+					$other_added   = self::qty_in_cart( $product_id, $cart_item_key );
+					$total_qty     = ( $cart_item['quantity'] ?? 0 ) + $other_added;
+
+					if ( ( self::get_quantity( $product_id ) !== 'disable' ) && apply_filters( 'woopq_check_cart_items', true, $product_id, $total_qty ) ) {
+						$error = self::get_quantity_validation_error( $product_id, $total_qty, null, $other_added );
+
+						if ( $error !== null && class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+							throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'woopq_invalid_quantity', esc_html( wp_strip_all_tags( html_entity_decode( $error, ENT_QUOTES, 'UTF-8' ) ) ), 400 );
+						}
+					}
+				}
+
+				public static function qty_in_cart( $product_id, $exclude_key = '' ) {
+					$qty = 0;
+
+					if ( ! WC()->cart ) {
+						return 0;
+					}
+
+					foreach ( WC()->cart->get_cart() as $cart_item_key => $cart_item ) {
+						if ( $exclude_key && ( $cart_item_key === $exclude_key ) ) {
+							continue;
+						}
+
+						if ( self::is_managed_child_cart_item( $cart_item ) ) {
+							continue;
+						}
+
+						if ( ( (int) $cart_item['product_id'] === (int) $product_id ) || ( (int) $cart_item['variation_id'] === (int) $product_id ) ) {
 							$qty += $cart_item['quantity'];
 						}
 					}
@@ -917,7 +1131,7 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					woocommerce_quantity_input( [], $product );
 					$woopq_qty = ob_get_clean();
 
-					echo '<span class="woopq-quantity-variable" data-qty="' . esc_attr( $woopq_qty ) . '" style="display: none"></span>';
+					echo '<span class="woopq-quantity-variable" data-qty="' . htmlspecialchars( (string) $woopq_qty, ENT_QUOTES, 'UTF-8', true ) . '" hidden></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 
 				public static function available_variation( $available, $variable, $variation ) {
@@ -931,7 +1145,7 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					// qty
 					ob_start();
 					woocommerce_quantity_input( [], $variation );
-					$available['woopq_qty'] = htmlentities( ob_get_clean() );
+					$available['woopq_qty'] = ob_get_clean();
 
 					return $available;
 				}
@@ -957,15 +1171,34 @@ if ( ! function_exists( 'woopq_init' ) ) {
 				}
 
 				public static function sanitize_array( $arr ) {
-					foreach ( (array) $arr as $k => $v ) {
+					if ( ! is_array( $arr ) ) {
+						return [];
+					}
+
+					$clean = [];
+
+					foreach ( $arr as $k => $v ) {
+						$clean_key = is_int( $k ) ? $k : sanitize_key( (string) $k );
+
+						if ( $clean_key === '' ) {
+							continue;
+						}
+
 						if ( is_array( $v ) ) {
-							$arr[ $k ] = self::sanitize_array( $v );
+							$clean[ $clean_key ] = self::sanitize_array( $v );
+						} elseif ( $clean_key === 'values' ) {
+							$clean[ $clean_key ] = sanitize_textarea_field( (string) $v );
+						} elseif ( $clean_key === 'apply' ) {
+							$clean[ $clean_key ] = sanitize_key( (string) $v );
+						} elseif ( $clean_key === 'apply_inc' || $clean_key === 'roles_inc' ) {
+							$val                 = sanitize_key( (string) $v );
+							$clean[ $clean_key ] = in_array( $val, [ 'either', 'all' ], true ) ? $val : 'either';
 						} else {
-							$arr[ $k ] = sanitize_post_field( 'post_content', $v, 0, 'db' );
+							$clean[ $clean_key ] = sanitize_text_field( (string) $v );
 						}
 					}
 
-					return $arr;
+					return $clean;
 				}
 
 				public static function wpcsm_locations( $locations ) {
@@ -991,7 +1224,11 @@ if ( ! function_exists( 'woopq_init' ) ) {
 					$attrs_arr = [];
 
 					foreach ( $attrs as $key => $attr ) {
-						$attrs_arr[] = 'data-' . sanitize_title( str_replace( 'data-', '', $key ) ) . '="' . esc_attr( $attr ) . '"';
+						$clean_key = sanitize_key( str_replace( 'data-', '', (string) $key ) );
+
+						if ( $clean_key !== '' ) {
+							$attrs_arr[] = 'data-' . $clean_key . '="' . esc_attr( $attr ) . '"';
+						}
 					}
 
 					return implode( ' ', $attrs_arr );

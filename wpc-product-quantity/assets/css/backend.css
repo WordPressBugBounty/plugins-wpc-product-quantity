@@ -2182,3 +2182,20 @@ body.rtl .woopq-sim-row input.woopq_date_time_input {
 .woopq-item .woopq-item-header {
   height: 28px;
 }
+
+.woopq-sum-values {
+  margin-top: 5px;
+  background: #f1f5f9;
+  padding: 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  font-family: monospace;
+}
+
+.woopq-sim-error {
+  color: #d63638;
+  padding: 10px;
+  background: #fcf0f1;
+  border-left: 4px solid #d63638;
+}

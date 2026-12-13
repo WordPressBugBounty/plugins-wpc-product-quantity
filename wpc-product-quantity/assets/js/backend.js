@@ -120,55 +120,96 @@
         var defVal = $item.find('input[name$="[value]"]').val();
         var values = $item.find('textarea[name$="[values]"]').val();
 
-        // Build HTML
-        var html = '<div class="woopq-sum-section">';
-        html += '<div class="woopq-sum-status active"><span class="woopq-sum-dot"></span> Active</div>';
+        // Build DOM nodes safely using textContent to prevent DOM XSS
+        var $content = $('<div/>');
+
+        var $statusSection = $('<div/>', {class: 'woopq-sum-section'});
+        var $status = $('<div/>', {class: 'woopq-sum-status active'})
+            .append($('<span/>', {class: 'woopq-sum-dot'}))
+            .append(document.createTextNode(' Active'));
+        $statusSection.append($status);
+
         if (key && key !== 'default') {
-            html += '<div class="woopq-sum-badge">#' + key + '</div>';
+            $statusSection.append($('<div/>', {class: 'woopq-sum-badge', text: '#' + key}));
         }
-        html += '</div>';
+        $content.append($statusSection);
 
         if (!isOverride && key !== 'default') {
-            html += '<div class="woopq-sum-section">';
-            html += '<div class="woopq-sum-label">Apply for</div>';
+            var $applySection = $('<div/>', {class: 'woopq-sum-section'});
+            $applySection.append($('<div/>', {class: 'woopq-sum-label', text: 'Apply for'}));
+            var $applyDetail = $('<div/>', {class: 'woopq-sum-detail'});
+
             if (applyText === 'all products' || applyText === '') {
-                html += '<div class="woopq-sum-detail"><strong class="woopq-sum-type">' + applyText + '</strong></div>';
+                $applyDetail.append($('<strong/>', {class: 'woopq-sum-type', text: applyText}));
             } else {
-                html += '<div class="woopq-sum-detail"><strong class="woopq-sum-type">' + applyInc + '</strong> (' + applyText + ')</div>';
+                $applyDetail.append($('<strong/>', {class: 'woopq-sum-type', text: applyInc}));
+                $applyDetail.append(document.createTextNode(' (' + applyText + ')'));
             }
-            html += '</div>';
+
+            $applySection.append($applyDetail);
+            $content.append($applySection);
         }
 
-        html += '<div class="woopq-sum-section">';
-        html += '<div class="woopq-sum-label">User roles</div>';
-        html += '<div class="woopq-sum-detail"><strong class="woopq-sum-type">' + rolesInc + '</strong>';
+        var $rolesSection = $('<div/>', {class: 'woopq-sum-section'});
+        $rolesSection.append($('<div/>', {class: 'woopq-sum-label', text: 'User roles'}));
+        var $rolesDetail = $('<div/>', {class: 'woopq-sum-detail'})
+            .append($('<strong/>', {class: 'woopq-sum-type', text: rolesInc}));
+
         if (rolesText.length > 0) {
-            html += ' (' + rolesText.join(', ') + ')';
+            $rolesDetail.append(document.createTextNode(' (' + rolesText.join(', ') + ')'));
         }
-        html += '</div></div>';
+        $rolesSection.append($rolesDetail);
+        $content.append($rolesSection);
 
-        html += '<div class="woopq-sum-section">';
-        html += '<div class="woopq-sum-label">Quantity Settings</div>';
-        html += '<div class="woopq-sum-detail"><span><strong>Type:</strong> ' + typeText + '</span></div>';
+        var $qtySection = $('<div/>', {class: 'woopq-sum-section'});
+        $qtySection.append($('<div/>', {class: 'woopq-sum-label', text: 'Quantity Settings'}));
+        var $typeDetail = $('<div/>', {class: 'woopq-sum-detail'})
+            .append(
+                $('<span/>')
+                    .append($('<strong/>', {text: 'Type:'}))
+                    .append(document.createTextNode(' ' + typeText))
+            );
+        $qtySection.append($typeDetail);
+
         if (typeVal === 'default') {
-            html += '<div class="woopq-sum-detail">';
-            html += '<span><strong>Min:</strong> ' + (min !== '' ? min : '0') + '</span> &bull; ';
-            html += '<span><strong>Step:</strong> ' + (step !== '' ? step : '1') + '</span> &bull; ';
-            html += '<span><strong>Max:</strong> ' + (max !== '' ? max : '&infin;') + '</span> &bull; ';
-            html += '<span><strong>Default:</strong> ' + (defVal !== '' ? defVal : '0') + '</span>';
-            html += '</div>';
+            var $numDetail = $('<div/>', {class: 'woopq-sum-detail'});
+            var pairs = [
+                ['Min:', min !== '' ? min : '0'],
+                ['Step:', step !== '' ? step : '1'],
+                ['Max:', max !== '' ? max : '\u221E'],
+                ['Default:', defVal !== '' ? defVal : '0'],
+            ];
+
+            $.each(pairs, function (idx, pair) {
+                if (idx > 0) {
+                    $numDetail.append(document.createTextNode(' \u2022 '));
+                }
+                $numDetail.append(
+                    $('<span/>')
+                        .append($('<strong/>', {text: pair[0]}))
+                        .append(document.createTextNode(' ' + pair[1]))
+                );
+            });
+            $qtySection.append($numDetail);
         } else {
-            html += '<div class="woopq-sum-detail"><pre style="margin-top: 5px; background: #f1f5f9; padding: 10px; border-radius: 4px; font-size: 12px; white-space: pre-wrap; font-family: monospace;">' + values + '</pre></div>';
+            var $valDetail = $('<div/>', {class: 'woopq-sum-detail'})
+                .append($('<pre/>', {class: 'woopq-sum-values', text: values}));
+            $qtySection.append($valDetail);
         }
-        html += '</div>';
+        $content.append($qtySection);
 
         if ($('#woopq-summary-modal').length === 0) {
             $('body').append('<div id="woopq-summary-modal"><div class="woopq-summary-content"></div></div>');
         }
 
-        $('#woopq-summary-modal').attr('title', 'Rule Summary ' + ruleName).find('.woopq-summary-content').html(html);
+        $('#woopq-summary-modal')
+            .attr('title', 'Rule Summary ' + ruleName)
+            .find('.woopq-summary-content')
+            .empty()
+            .append($content.children());
         if ($.fn.dialog) {
             $('#woopq-summary-modal').dialog({
+                title: 'Rule Summary ' + ruleName,
                 modal: true,
                 width: 520,
                 dialogClass: 'wpc-dialog woopq-dialog woopq-summary-dialog',
@@ -247,7 +288,7 @@
 
     function init_apply_label($item) {
         let apply = $item.find('.woopq_apply').val(),
-            apply_val = $item.find('.woopq_apply_val').val().join(),
+            apply_val = ($item.find('.woopq_apply_val').val() || []).join(),
             apply_label = '';
 
         if (apply === 'woopq_all' || $item.hasClass('woopq-item-default')) {
@@ -256,7 +297,7 @@
             apply_label = apply + ': ' + apply_val;
         }
 
-        $item.find('.woopq-item-name-apply').html(apply_label);
+        $item.find('.woopq-item-name-apply').text(apply_label);
     }
 
     function init_options($context) {
@@ -360,10 +401,11 @@
                 $btn.prop('disabled', false);
                 $spinner.removeClass('is-active');
 
-                if (response.success) {
+                if (response && response.success) {
                     $results.html(response.data.html).slideDown();
                 } else {
-                    $results.html('<div style="color: #d63638; padding: 10px; background: #fcf0f1; border-left: 4px solid #d63638;">' + (response.data.message || 'An error occurred.') + '</div>').slideDown();
+                    var errMsg = (response && response.data && response.data.message) ? response.data.message : 'An error occurred.';
+                    $results.empty().append($('<div/>', {class: 'woopq-sim-error', text: errMsg})).slideDown();
                 }
             }).fail(function () {
                 $btn.prop('disabled', false);

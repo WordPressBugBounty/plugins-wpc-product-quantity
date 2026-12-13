@@ -29,8 +29,8 @@
         var value = parseFloat($quantity.find('.qty').val());
         var changed = $form.data('woopq_changed');
 
-        if (t.woopq_qty != undefined) {
-            $quantity.replaceWith(woopq_decode_entities(t.woopq_qty));
+        if (t.woopq_qty !== undefined) {
+            $quantity.replaceWith(t.woopq_qty);
         }
 
         var $newQty = $form.find('[name="quantity"]').closest('.woopq-quantity');
@@ -53,8 +53,8 @@
         var changed = $form.data('woopq_changed');
         var variable_qty = $form.find('.woopq-quantity-variable').attr('data-qty');
 
-        if (variable_qty != undefined) {
-            $quantity.replaceWith(woopq_decode_entities(variable_qty));
+        if (variable_qty !== undefined) {
+            $quantity.replaceWith(variable_qty);
         }
 
         var $newQty = $form.find('[name="quantity"]').closest('.woopq-quantity');
@@ -257,12 +257,4 @@ function woopq_float_remainder(val, step) {
     var stepInt = parseInt(step.toFixed(decCount).replace('.', ''));
 
     return (valInt % stepInt) / Math.pow(10, decCount);
-}
-
-function woopq_decode_entities(encodedString) {
-    // Textarea approach safely decodes HTML entities while preserving markup as a string
-    var textArea = document.createElement('textarea');
-    textArea.innerHTML = encodedString;
-
-    return textArea.value;
 }

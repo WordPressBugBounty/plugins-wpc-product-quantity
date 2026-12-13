@@ -110,19 +110,19 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
          */
         public function is_backend_page( $hook ) {
             // plugin settings page
-            $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+            if ( strpos( (string) $hook, '_page_wpclever-woopq' ) !== false ) {
+                return true;
+            }
 
-            if ( $page === 'wpclever-woopq' || strpos( (string) $hook, '_page_wpclever-woopq' ) !== false ) {
+            $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+            if ( $screen && strpos( (string) $screen->id, '_page_wpclever-woopq' ) !== false ) {
                 return true;
             }
 
             // product add/edit screen (includes variation settings)
-            if ( in_array( $hook, [ 'post.php', 'post-new.php' ], true ) ) {
-                $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-
-                if ( $screen && $screen->post_type === 'product' ) {
-                    return true;
-                }
+            if ( in_array( $hook, [ 'post.php', 'post-new.php' ], true ) && $screen && $screen->post_type === 'product' ) {
+                return true;
             }
 
             return (bool) apply_filters( 'woopq_is_backend_page', false, $hook );
@@ -180,10 +180,16 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
                 wp_send_json_error( 'Unauthorized', 403 );
             }
 
-            $return = [];
+            $return   = [];
+            $taxonomy = sanitize_text_field( wp_unslash( $_REQUEST['taxonomy'] ?? '' ) );
+            $allowed  = get_object_taxonomies( 'product' );
+
+            if ( empty( $taxonomy ) || ! in_array( $taxonomy, $allowed, true ) ) {
+                wp_send_json( $return );
+            }
 
             $args = [
-                    'taxonomy'   => sanitize_text_field( wp_unslash( $_REQUEST['taxonomy'] ?? '' ) ),
+                    'taxonomy'   => $taxonomy,
                     'orderby'    => 'id',
                     'order'      => 'ASC',
                     'hide_empty' => false,
@@ -193,7 +199,7 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
 
             $terms = get_terms( $args );
 
-            if ( count( $terms ) ) {
+            if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
                 foreach ( $terms as $term ) {
                     $return[] = [ $term->slug, $term->name ];
                 }
@@ -211,8 +217,8 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
             }
 
             $rule         = [];
-            // Do not use sanitize_text_field here as it strips newlines and breaks urlencoded arrays
-            $rule_data    = isset( $_POST['rule_data'] ) ? wp_unslash( $_POST['rule_data'] ?? '' ) : '';
+            // Use wp_strip_all_tags instead of sanitize_text_field so percent-encoded octets in serialized data are preserved
+            $rule_data    = isset( $_POST['rule_data'] ) ? wp_strip_all_tags( wp_unslash( $_POST['rule_data'] ) ) : '';
             $product_id   = absint( wp_unslash( $_POST['product_id'] ?? 0 ) );
             $is_variation = wc_string_to_bool( sanitize_text_field( wp_unslash( $_POST['is_variation'] ?? '' ) ) );
 
@@ -248,6 +254,8 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
                     ];
                 }
             }
+
+            $rule = is_array( $rule ) ? WPCleverWoopq::sanitize_array( $rule ) : [];
 
             self::rule( '', $rule, $product_id, $is_variation );
             wp_die();
@@ -621,6 +629,23 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
         }
 
         /**
+         * Sanitize quantity mode against allowed enum values in the Free version.
+         *
+         * @param string $val Raw quantity mode.
+         * @param bool $is_variation Whether this is for a variation.
+         *
+         * @return string
+         */
+        private static function sanitize_quantity_mode( $val, $is_variation = false ) {
+            $allowed = $is_variation
+                    ? [ 'default', 'parent', 'disable' ]
+                    : [ 'default', 'disable' ];
+            $clean   = sanitize_key( (string) $val );
+
+            return in_array( $clean, $allowed, true ) ? $clean : ( $is_variation ? 'parent' : 'default' );
+        }
+
+        /**
          * Save product meta on product save.
          *
          * Nonce verification is handled upstream by WooCommerce's
@@ -631,21 +656,10 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
          * @param int $post_id Product ID.
          */
         public function process_product_meta( $post_id ) {
-            $text_fields = [
-                    '_woopq_quantity',
-                    '_woopq_type',
-                    '_woopq_min',
-                    '_woopq_step',
-                    '_woopq_max',
-                    '_woopq_value'
-            ];
-
-            foreach ( $text_fields as $field ) {
-                if ( isset( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                    update_post_meta( $post_id, $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                } else {
-                    delete_post_meta( $post_id, $field );
-                }
+            if ( isset( $_POST['_woopq_quantity'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+                update_post_meta( $post_id, '_woopq_quantity', self::sanitize_quantity_mode( wp_unslash( $_POST['_woopq_quantity'] ), false ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+            } else {
+                delete_post_meta( $post_id, '_woopq_quantity' );
             }
         }
 
@@ -679,35 +693,10 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
          * @param int $post_id Variation ID.
          */
         public function save_variation_settings( $post_id ) {
-            $text_fields = [
-                    '_woopq_quantity_v' => '_woopq_quantity',
-                    '_woopq_type_v'     => '_woopq_type',
-                    '_woopq_min_v'      => '_woopq_min',
-                    '_woopq_step_v'     => '_woopq_step',
-                    '_woopq_max_v'      => '_woopq_max',
-                    '_woopq_value_v'    => '_woopq_value',
-            ];
-
-            foreach ( $text_fields as $post_key => $meta_key ) {
-                if ( isset( $_POST[ $post_key ][ $post_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                    update_post_meta( $post_id, $meta_key, sanitize_text_field( wp_unslash( $_POST[ $post_key ][ $post_id ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                } else {
-                    delete_post_meta( $post_id, $meta_key );
-                }
-            }
-
-            // array field -- nonce already verified by WooCommerce before this hook fires
-            if ( isset( $_POST['_woopq_rules_v'][ $post_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                update_post_meta( $post_id, '_woopq_rules', WPCleverWoopq::sanitize_array( wp_unslash( ( $_POST['_woopq_rules_v'] ?? [] )[ $post_id ] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+            if ( isset( $_POST['_woopq_quantity_v'][ $post_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+                update_post_meta( $post_id, '_woopq_quantity', self::sanitize_quantity_mode( wp_unslash( $_POST['_woopq_quantity_v'][ $post_id ] ), true ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
             } else {
-                delete_post_meta( $post_id, '_woopq_rules' );
-            }
-
-            // textarea field
-            if ( isset( $_POST['_woopq_values_v'][ $post_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                update_post_meta( $post_id, '_woopq_values', sanitize_textarea_field( wp_unslash( ( $_POST['_woopq_values_v'] ?? [] )[ $post_id ] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-            } else {
-                delete_post_meta( $post_id, '_woopq_values' );
+                delete_post_meta( $post_id, '_woopq_quantity' );
             }
         }
 
@@ -735,32 +724,7 @@ if ( ! class_exists( 'WPCleverWoopq_Backend' ) ) {
          */
         public function bulk_update_variation( $variation_id, $fields ) {
             if ( ! empty( $fields['_woopq_quantity_v'] ) && ( $fields['_woopq_quantity_v'] !== 'wpcvb_no_change' ) ) {
-                update_post_meta( $variation_id, '_woopq_quantity', sanitize_text_field( $fields['_woopq_quantity_v'] ) );
-            }
-
-            if ( ! empty( $fields['_woopq_quantity_v'] ) && ( $fields['_woopq_quantity_v'] === 'overwrite' ) && ! empty( $fields['_woopq_rules_v'] ) ) {
-                update_post_meta( $variation_id, '_woopq_rules', WPCleverWoopq::sanitize_array( $fields['_woopq_rules_v'] ) );
-            }
-
-            if ( ! empty( $fields['_woopq_type_v'] ) && ( $fields['_woopq_type_v'] !== 'wpcvb_no_change' ) ) {
-                update_post_meta( $variation_id, '_woopq_type', sanitize_text_field( $fields['_woopq_type_v'] ) );
-            }
-
-            $simple_fields = [
-                    '_woopq_min_v'   => '_woopq_min',
-                    '_woopq_step_v'  => '_woopq_step',
-                    '_woopq_max_v'   => '_woopq_max',
-                    '_woopq_value_v' => '_woopq_value',
-            ];
-
-            foreach ( $simple_fields as $field_key => $meta_key ) {
-                if ( ! empty( $fields[ $field_key ] ) ) {
-                    update_post_meta( $variation_id, $meta_key, sanitize_text_field( $fields[ $field_key ] ) );
-                }
-            }
-
-            if ( ! empty( $fields['_woopq_values_v'] ) ) {
-                update_post_meta( $variation_id, '_woopq_values', sanitize_textarea_field( $fields['_woopq_values_v'] ) );
+                update_post_meta( $variation_id, '_woopq_quantity', self::sanitize_quantity_mode( $fields['_woopq_quantity_v'], true ) );
             }
         }
     }

@@ -2,8 +2,8 @@
 Contributors: wpclever
 Donate link: https://wpclever.net
 Tags: woocommerce, wpc, quantity, qty, min max quantity
-Tested up to: 7.1
-Stable tag: 7.0.2
+Tested up to: 7.2
+Stable tag: 7.0.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,6 +94,10 @@ Please try other plugins from us:
 4. Go to WPClever > Product Quantity to make your customization
 
 == Changelog ==
+
+= 7.0.3 =
+* Fixed: Minor security and data sanitization issues
+* Improved: Server-side quantity validation for cart updates, checkout, and Store API
 
 = 7.0.2 =
 * Improved: Only load backend CSS/JS on the settings page and product edit screens

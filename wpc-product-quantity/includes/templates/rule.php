@@ -18,7 +18,7 @@ if ( $rule['apply'] !== 'woopq_all' && $rule['apply'] !== 'all' ) {
     $apply_label = $rule['apply'] . ': ' . implode( ',', (array) $rule['apply_val'] );
 }
 ?>
-<div class="<?php echo esc_attr( $default ? 'woopq-rule woopq-item woopq_settings_form woopq-item-' . $key . ' active' : 'woopq-rule woopq-item woopq_settings_form woopq-item-' . $key ); ?>">
+<div class="<?php echo esc_attr( $default ? 'woopq-rule woopq-item woopq_settings_form woopq-item-' . sanitize_html_class( $key ) . ' active' : 'woopq-rule woopq-item woopq_settings_form woopq-item-' . sanitize_html_class( $key ) ); ?>">
     <div class="woopq-item-header">
         <?php if ( ! $default ) { ?>
             <span class="woopq-item-move ui-sortable-handle hint--top" aria-label="<?php esc_attr_e( 'Drag to reorder', 'wpc-product-quantity' ); ?>">
@@ -97,7 +97,7 @@ if ( $rule['apply'] !== 'woopq_all' && $rule['apply'] !== 'all' ) {
                     <div class="hide_if_apply_all">
                             <select class="woopq_terms woopq_apply_val" multiple="multiple"
                                     name="<?php echo esc_attr( $name . '[' . $key . '][apply_val][]' ); ?>"
-                                    data-<?php echo esc_attr( $rule['apply'] ); ?>="<?php echo esc_attr( implode( ',', (array) $rule['apply_val'] ) ); ?>">
+                                    data-<?php echo esc_attr( sanitize_key( $rule['apply'] ) ); ?>="<?php echo esc_attr( implode( ',', (array) $rule['apply_val'] ) ); ?>">
                                 <?php if ( is_array( $rule['apply_val'] ) && ! empty( $rule['apply_val'] ) ) {
                                     foreach ( $rule['apply_val'] as $t ) {
                                         if ( $term = get_term_by( 'slug', $t, $rule['apply'] ) ) {
